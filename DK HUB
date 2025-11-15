@@ -1,0 +1,83 @@
+local tool = script.Parent
+local character
+local humanoid
+local root
+
+local combo = 0
+local maxCombo = 3
+local cooldown = false
+
+local range = 8 -- hitbox cerca
+local projectileSpeed = 120 -- velocidad del ataque a distancia
+
+local damages = {
+	10, -- golpe 1
+	15, -- golpe 2
+	30  -- golpe final
+}
+
+tool.Equipped:Connect(function()
+	character = tool.Parent
+	humanoid = character:FindFirstChild("Humanoid")
+	root = character:FindFirstChild("HumanoidRootPart")
+end)
+
+tool.Activated:Connect(function()
+	if cooldown or not humanoid then return end
+	
+	combo += 1
+	if combo > maxCombo then
+		combo = 1
+	end
+	
+	cooldown = true
+
+	if combo < 3 then
+		meleeAttack(damages[combo])
+	else
+		rangedAttack(damages[combo])
+	end
+
+	wait(0.4)
+	cooldown = false
+end)
+
+function meleeAttack(dmg)
+	for _, obj in pairs(workspace:GetChildren()) do
+		local hum = obj:FindFirstChild("Humanoid")
+		local hrp = obj:FindFirstChild("HumanoidRootPart")
+		if hum and hum ~= humanoid and hrp then
+			local dist = (hrp.Position - root.Position).Magnitude
+			if dist <= range then
+				hum:TakeDamage(dmg)
+				hrp.Velocity = root.CFrame.LookVector * 30
+			end
+		end
+	end
+end
+
+function rangedAttack(dmg)
+	local part = Instance.new("Part")
+	part.Shape = Enum.PartType.Ball
+	part.Size = Vector3.new(1,1,1)
+	part.CFrame = root.CFrame
+	part.Anchored = false
+	part.CanCollide = false
+	part.Color = Color3.fromRGB(255, 50, 50)
+	part.Parent = workspace
+
+	local bv = Instance.new("BodyVelocity")
+	bv.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+	bv.Velocity = root.CFrame.LookVector * projectileSpeed
+	bv.Parent = part
+
+	part.Touched:Connect(function(hit)
+		local hum = hit.Parent:FindFirstChild("Humanoid")
+		if hum and hum ~= humanoid then
+			hum:TakeDamage(dmg)
+			part:Destroy()
+		end
+	end)
+
+	game.Debris:AddItem(part, 5)
+end
